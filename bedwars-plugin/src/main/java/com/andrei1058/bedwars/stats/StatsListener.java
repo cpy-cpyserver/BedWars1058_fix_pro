@@ -65,14 +65,22 @@ public class StatsListener implements Listener {
 
     @EventHandler
     public void onBedBreak(PlayerBedBreakEvent event) {
-        PlayerStats stats = BedWars.getStatsManager().get(event.getPlayer().getUniqueId());
+        PlayerStats stats = BedWars.getStatsManager().getUnsafe(event.getPlayer().getUniqueId());
+        if (null == stats) {
+            // stats may be missing while the same account logs in again (duplicate login)
+            return;
+        }
         //store beds destroyed
         stats.setBedsDestroyed(stats.getBedsDestroyed() + 1);
     }
 
     @EventHandler
     public void onPlayerKill(PlayerKillEvent event) {
-        PlayerStats victimStats = BedWars.getStatsManager().get(event.getVictim().getUniqueId());
+        PlayerStats victimStats = BedWars.getStatsManager().getUnsafe(event.getVictim().getUniqueId());
+        if (null == victimStats) {
+            // stats may be missing while the same account logs in again (duplicate login)
+            return;
+        }
         // If killer is not null and not equal to victim
         PlayerStats killerStats = !event.getVictim().equals(event.getKiller()) ?
                 (event.getKiller() == null ? null : BedWars.getStatsManager().getUnsafe(event.getKiller().getUniqueId())) : null;
@@ -101,7 +109,10 @@ public class StatsListener implements Listener {
             if (player == null) continue;
             if (!player.isOnline()) continue;
 
-            PlayerStats stats = BedWars.getStatsManager().get(uuid);
+            PlayerStats stats = BedWars.getStatsManager().getUnsafe(uuid);
+            if (null == stats) {
+                continue;
+            }
 
             // store wins even if is in another game because he assisted this team
             // the ones who abandoned are already removed from the winners list
@@ -194,6 +205,19 @@ public class StatsListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(@NotNull PlayerQuitEvent event) {
-        BedWars.getStatsManager().remove(event.getPlayer().getUniqueId());
+        final UUID uuid = event.getPlayer().getUniqueId();
+        if (BedWars.isShuttingDown()) {
+            BedWars.getStatsManager().remove(uuid);
+            return;
+        }
+        // a duplicate login kicks the old session while the new one already fetched its stats:
+        // removing them by uuid here would leave the new session without stats and the sidebar
+        // (or the stat tracking) would fail. Unload them only if no other session is online.
+        Bukkit.getScheduler().runTaskLater(BedWars.plugin, () -> {
+            Player online = Bukkit.getPlayer(uuid);
+            if (null == online || online == event.getPlayer()) {
+                BedWars.getStatsManager().remove(uuid);
+            }
+        }, 1L);
     }
 }

@@ -136,7 +136,6 @@ public class BwSidebar implements ISidebar {
         for (String line : lineArray) {
             // convert old placeholders
             line = line.replace("{server_ip}", "{serverIp}");
-            String scoreLine = null;
 
             // generic team placeholder {team}
             if (null != arena) {
@@ -151,12 +150,11 @@ public class BwSidebar implements ISidebar {
                                 .replace("{TeamColor}", team.getColor().chat().toString())
                                 .replace("{TeamName}", teamName);
 
-                        if (line.contains("{TeamStatus}") && getAPI().getVersionSupport().getVersion() >= 10) {
-                            line = line.replace("{TeamStatus}", "");
-                            scoreLine = "{Team" + team.getName() + "Status}";
-                        } else {
-                            line = line.replace("{TeamStatus}", "{Team" + team.getName() + "Status}");
-                        }
+                        // the team status must stay in the line text. The sidebar library only
+                        // evaluates score placeholders when a line is created (Sidebar#refreshPlaceholders
+                        // refreshes the line text only), so a status rendered in the score slot on 1.20.3+
+                        // would never update after a bed is destroyed or a team gets eliminated.
+                        line = line.replace("{TeamStatus}", "{Team" + team.getName() + "Status}");
                     } else {
                         // skip line
                         continue;
@@ -229,7 +227,7 @@ public class BwSidebar implements ISidebar {
             if (divided.length > 1) {
                 sidebarLine = normalizeTitle(Arrays.asList(divided));
             } else {
-                sidebarLine = new BwSidebarLine(finalTemp, scoreLine);
+                sidebarLine = new BwSidebarLine(finalTemp, null);
             }
 
             lines.add(sidebarLine);
@@ -277,7 +275,7 @@ public class BwSidebar implements ISidebar {
             providers.add(new PlaceholderProvider("{on}", () ->
                     String.valueOf(Bukkit.getOnlinePlayers().size()))
             );
-            PlayerStats persistentStats = BedWars.getStatsManager().get(player.getUniqueId());
+            PlayerStats persistentStats = BedWars.getStatsManager().getUnsafe(player.getUniqueId());
             //noinspection ConstantConditions
             if (null != persistentStats) {
                 providers.add(new PlaceholderProvider("{kills}", () ->

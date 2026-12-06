@@ -12,9 +12,17 @@
 
 - 只做 **bug 修复**，不改玩法、不改配置格式，尽量与官方 25.2 保持一致（与官方 jar 逐类对比，只有修复涉及的那几个类不同）。
 - 修好的 jar 发布在 [Releases](https://github.com/cpy-cpyserver/BedWars1058_fix_pro/releases) 页面，文件名格式为 `bedwars1058-plugin-25.2-fix-<修复版本号>.jar`。
-- 当前版本：**1.10**，对应文件 `bedwars1058-plugin-25.2-fix-1.10.jar`。
+- 当前版本：**1.12**，对应文件 `bedwars1058-plugin-25.2-fix-1.12.jar`。
 
 ## 修复列表（相对官方 25.2）
+
+### fix 1.12
+- **顶号（同一账号重复登录）后计分板和 Tab 出错**：旧会话还没完全退出时同一账号重新登录，新会话进服会刷 `IllegalStateException: Trying to get stats data of an unloaded player!`（`StatsManager#get`），侧边栏因此没创建成功，Tab 也不刷新。
+  - 原因是统计缓存以 UUID 为键，新会话在 `AsyncPlayerPreLoginEvent` 就加载好了统计，而旧会话的 `PlayerQuitEvent` 随后把这份统计按 UUID 删掉了；另外旧会话延迟执行的 `Arena#removePlayer` 还会拿着已经被顶掉的 Player 对象去重建侧边栏。
+  - 现在退出改为延迟 1 tick 再删统计，并检查该 UUID 是否已有新会话在线，有就保留；`SidebarService` 的 `giveSidebar`/`remove` 会校验 Player 实例是否属于当前会话，旧会话的延迟调用会被忽略，缓存里属于旧会话的侧边栏会被替换掉；统计相关的监听器改用 `getUnsafe` 并做空值保护，不会再因为统计暂时缺失而抛异常。
+
+### fix 1.11
+- **1.20.3/1.20.4 计分板里的队伍状态不刷新**：床被破坏、队伍被淘汰后，计分板上的队伍状态一直是旧的“存活”，要等侧边栏整体重建（换局）才更新，但拆床事件、聊天广播都正常。原因是 1.20.3+ 的侧边栏库支持把文本放到“分数位”，插件就把 `{TeamStatus}` 放进了 score 占位符；而库的 `refreshPlaceholders()` 只重算行文本（`SidebarLine#getLine()`），score 只在行创建时求值一次，之后无论怎么刷新都不会重新读取队伍状态。现在队伍状态重新放回行文本（`{TeamRedStatus}` 这类占位符），刷新逻辑可以正常更新。副作用是 1.20.3+ 右侧分数位不再显示队伍状态，显示位置与 1.20.1 等版本一致了。
 
 ### fix 1.10
 - **挂机掉线重连后把对局物品带回大厅**：玩家在游戏里掉线（例如电脑休眠导致连接超时）后重新进服、`/rejoin` 回到对局，再被打败或等到对局结束时，整背包的对局物品（刷怪点的铁锭/金锭、剑、方块等）会被带回大厅，物品上还留着 `custom17` 这种名字。
@@ -50,7 +58,7 @@
 
 ## 安装
 
-1. 到 [Releases](https://github.com/cpy-cpyserver/BedWars1058_fix_pro/releases) 下载最新的 `bedwars1058-plugin-25.2-fix-1.10.jar`；
+1. 到 [Releases](https://github.com/cpy-cpyserver/BedWars1058_fix_pro/releases) 下载最新的 `bedwars1058-plugin-25.2-fix-1.12.jar`；
 2. 放进服务器 `plugins/` 目录，并把旧的 `bedwars1058-plugin-25.2.jar` 删除或改名（**同一个插件不要同时放两个 jar**，否则会提示重复加载）；
 3. 重启服务器即可。原来 `plugins/BedWars1058/` 里的配置、地图、语言文件都不用动。
 
@@ -62,7 +70,7 @@
 mvn clean package -DskipTests
 ```
 
-产物在 `bedwars-plugin/target/bedwars1058-plugin-25.2-fix-1.10.jar`，版本号由根目录 `pom.xml` 里的 `fix.version` 控制。
+产物在 `bedwars-plugin/target/bedwars1058-plugin-25.2-fix-1.12.jar`，版本号由根目录 `pom.xml` 里的 `fix.version` 控制。
 
 > 依赖说明：官方 25.2 使用的 `sidebar-base:24.2` 等库已经下架，本仓库把它们放在了 `libs/repo` 本地仓库里（生成方式见 [libs/README.md](libs/README.md)），所以离线也能正常构建。
 

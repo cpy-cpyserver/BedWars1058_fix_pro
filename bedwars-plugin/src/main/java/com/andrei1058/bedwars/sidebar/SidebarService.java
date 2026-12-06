@@ -118,7 +118,24 @@ public class SidebarService implements ISidebarService {
     }
 
     public void giveSidebar(@NotNull Player player, @Nullable IArena arena, boolean delay) {
+        // the same account can log in again while the previous session is being kicked
+        // (duplicate login): never set up a sidebar for a player which is no longer online
+        if (!player.isOnline()) {
+            return;
+        }
+        Player current = Bukkit.getPlayer(player.getUniqueId());
+        if (null != current && current != player) {
+            return;
+        }
+
         BwSidebar sidebar = sidebars.getOrDefault(player.getUniqueId(), null);
+
+        // the cached sidebar can belong to a previous session of the same account
+        if (null != sidebar && sidebar.getPlayer() != player) {
+            this.sidebars.remove(player.getUniqueId());
+            sidebar.remove();
+            sidebar = null;
+        }
 
         // check if we might need to remove the existing sidebar
         if (null != sidebar) {
@@ -235,15 +252,22 @@ public class SidebarService implements ISidebarService {
      * Kill a sidebar lifecycle.
      */
     public void remove(@NotNull BwSidebar sidebar) {
+        // it may have been replaced by a newer session of the same account
+        if (this.sidebars.get(sidebar.getPlayer().getUniqueId()) != sidebar) {
+            return;
+        }
         this.sidebars.remove(sidebar.getPlayer().getUniqueId());
         sidebar.remove();
     }
 
     public void remove(@NotNull Player player) {
-        BwSidebar sidebar = this.sidebars.remove(player.getUniqueId());
-        if (null != sidebar) {
-            sidebar.remove();
+        BwSidebar sidebar = this.sidebars.get(player.getUniqueId());
+        // do not remove the sidebar of a newer session of the same account (duplicate login)
+        if (null == sidebar || sidebar.getPlayer() != player) {
+            return;
         }
+        this.sidebars.remove(player.getUniqueId());
+        sidebar.remove();
     }
 
     public static SidebarService getInstance() {

@@ -955,6 +955,8 @@ public class Arena implements IArena {
 
         if (!BedWars.isShuttingDown()) {
             Bukkit.getScheduler().scheduleSyncDelayedTask(plugin, () -> {
+                // the player can be offline here (quit/duplicate login): skip
+                if (!p.isOnline()) return;
                 for (Player on : Bukkit.getOnlinePlayers()) {
                     if (on.equals(p)) continue;
                     if (getArenaByPlayer(on) == null) {
