@@ -98,7 +98,10 @@ public class PlayerDropPick_1_11Minus implements Listener {
                         if (event.isCancelled()){
                             e.setCancelled(true);
                         } else {
-                            e.getItem().getItemStack().setItemMeta(itemMeta);
+                            // Item#getItemStack returns a copy, it must be set back
+                            ItemStack stack = e.getItem().getItemStack();
+                            stack.setItemMeta(itemMeta);
+                            e.getItem().setItemStack(stack);
                         }
                     }
                     else {  //Cancel Event if play is afk

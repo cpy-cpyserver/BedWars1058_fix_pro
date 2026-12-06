@@ -67,6 +67,8 @@ import static com.andrei1058.bedwars.api.language.Language.getMsg;
 public class Misc {
 
     public static void moveToLobbyOrKick(Player p, @Nullable IArena arena, boolean notAbandon) {
+        // never let arena leftovers reach the lobby
+        Arena.removeGameItems(p);
         if (getServerType() != ServerType.BUNGEE) {
             if (!p.getWorld().getName().equalsIgnoreCase(config.getLobbyWorldName())) {
                 Location loc = config.getConfigLoc("lobbyLoc");

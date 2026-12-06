@@ -42,6 +42,8 @@ public class JoinListenerMultiArena implements Listener {
         e.setJoinMessage(null);
         final Player p = e.getPlayer();
         p.getInventory().setArmorContents(null);
+        // remove leftovers of a previous game which could not be restored
+        Arena.removeGameItems(p);
 
         JoinHandlerCommon.displayCustomerDetails(p);
 

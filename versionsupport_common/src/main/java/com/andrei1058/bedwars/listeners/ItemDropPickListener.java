@@ -131,7 +131,10 @@ public class ItemDropPickListener {
                         if (event.isCancelled()) {
                             return true;
                         } else {
-                            item.getItemStack().setItemMeta(itemMeta);
+                            // Item#getItemStack returns a copy, it must be set back
+                            ItemStack stack = item.getItemStack();
+                            stack.setItemMeta(itemMeta);
+                            item.setItemStack(stack);
                         }
                     }else return true; //Cancel event if player is afk
                 }

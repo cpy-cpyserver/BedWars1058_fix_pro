@@ -85,6 +85,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitScheduler;
@@ -932,10 +933,17 @@ public class Arena implements IArena {
         /* restore player inventory */
         PlayerGoods pg = PlayerGoods.getPlayerGoods(p);
         if (pg == null) {
+            // no backup available (e.g. player rejoined the game): never keep the game inventory.
+            // sendLobbyCommandItems only clears when the player is already in the lobby world,
+            // which is not the case here because the teleport above is async on Paper.
+            p.getInventory().clear();
+            p.getInventory().setArmorContents(null);
             // if there is no previous backup of the inventory send lobby items if multi arena
-            if (BedWars.getServerType() == ServerType.MULTIARENA) {
-                // Send items
-                Arena.sendLobbyCommandItems(p);
+            if (BedWars.getServerType() == ServerType.MULTIARENA && !BedWars.isShuttingDown()) {
+                // give the lobby items once the (async) teleport is done
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (p.isOnline()) Arena.sendLobbyCommandItems(p);
+                }, 20L);
             }
         } else {
             pg.restore();
@@ -1167,6 +1175,9 @@ public class Arena implements IArena {
 
         p.closeInventory();
         players.add(p);
+        // the player was removed from this arena when he disconnected, so he is still
+        // flagged as "leaving": clear it otherwise the next removePlayer call is ignored
+        leaving.remove(p);
         for (Player on : players) {
             on.sendMessage(getMsg(on, Messages.COMMAND_REJOIN_PLAYER_RECONNECTED).replace("{playername}", p.getName()).replace("{player}", p.getDisplayName()).replace("{on}", String.valueOf(getPlayers().size())).replace("{max}", String.valueOf(getMaxPlayers())));
         }
@@ -1176,8 +1187,9 @@ public class Arena implements IArena {
         setArenaByPlayer(p, this);
         /* save player inventory etc */
         if (BedWars.getServerType() != ServerType.BUNGEE) {
-            // no need to backup inventory because it's empty
-            //new PlayerGoods(p, true, true);
+            // the lobby inventory was restored when the player disconnected, backup it again
+            // otherwise it gets lost and the game inventory is kept when the player leaves
+            new PlayerGoods(p, true, true);
             playerLocation.put(p, p.getLocation());
         }
         TeleportManager.teleportC(p, getSpectatorLocation(), PlayerTeleportEvent.TeleportCause.PLUGIN);
@@ -1738,6 +1750,28 @@ public class Arena implements IArena {
      */
     @Deprecated(forRemoval = true)
     public void addPlayerBedDestroyed(Player player) {
+    }
+
+    /**
+     * Remove arena leftovers from a player inventory.
+     * Generator drops are tagged by {@link OreGenerator} with a "custom<number>" display name,
+     * so they can be recognized and removed even when the inventory was not restored properly.
+     *
+     * @param p player to clean.
+     */
+    public static void removeGameItems(@NotNull Player p) {
+        boolean changed = false;
+        for (ItemStack item : p.getInventory().getContents()) {
+            if (item == null || item.getType() == Material.AIR) continue;
+            if (!item.hasItemMeta()) continue;
+            ItemMeta meta = item.getItemMeta();
+            if (meta == null || !meta.hasDisplayName()) continue;
+            if (meta.getDisplayName().matches("custom\\d+")) {
+                p.getInventory().remove(item);
+                changed = true;
+            }
+        }
+        if (changed) p.updateInventory();
     }
 
     /**

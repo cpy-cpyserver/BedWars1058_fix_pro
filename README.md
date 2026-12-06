@@ -12,9 +12,16 @@
 
 - 只做 **bug 修复**，不改玩法、不改配置格式，尽量与官方 25.2 保持一致（与官方 jar 逐类对比，只有修复涉及的那几个类不同）。
 - 修好的 jar 发布在 [Releases](https://github.com/cpy-cpyserver/BedWars1058_fix_pro/releases) 页面，文件名格式为 `bedwars1058-plugin-25.2-fix-<修复版本号>.jar`。
-- 当前版本：**1.9**，对应文件 `bedwars1058-plugin-25.2-fix-1.9.jar`。
+- 当前版本：**1.10**，对应文件 `bedwars1058-plugin-25.2-fix-1.10.jar`。
 
 ## 修复列表（相对官方 25.2）
+
+### fix 1.10
+- **挂机掉线重连后把对局物品带回大厅**：玩家在游戏里掉线（例如电脑休眠导致连接超时）后重新进服、`/rejoin` 回到对局，再被打败或等到对局结束时，整背包的对局物品（刷怪点的铁锭/金锭、剑、方块等）会被带回大厅，物品上还留着 `custom17` 这种名字。
+  - 原因有两个：掉线时 `removePlayer` 已经还原并销毁了 `PlayerGoods` 背包备份，而 `Arena#reJoin` 里重建备份的那行代码是注释掉的，所以重连后的玩家再离场时走 `pg == null` 分支；该分支唯一的兜底 `sendLobbyCommandItems` 又要求“玩家已在大厅世界”才清背包，但 Paper 上传送是异步的，调用时玩家还在竞技场世界，于是直接返回、背包原样保留。此外 `reJoin` 没有清 `leaving` 标记，还会让之后的 `removePlayer` 整个空转。
+  - 现在 `reJoin` 会重新备份背包并清掉 `leaving`；`pg == null` 时无条件清空背包与护甲，大厅物品在传送完成后再补发。
+- **刷怪点物品的 `custom数字` 名字残留**：拾取监听器本意是把刷怪点掉落的临时名字改回普通物品，但改的是 `Item#getItemStack()` 返回的副本，实际物品名字一直是 `custom0`、`custom17` 这样。现在用 `Item#setItemStack` 真正写回。
+- **兜底清理**：新增 `Arena#removeGameItems`，在离开对局、`/bw leave`、对局结束和玩家进服时扫描背包删除 `custom数字` 命名的残留物品（包括历史上已经被带出来的存量）。
 
 ### fix 1.9
 - **旁观者传送器 GUI 报错**：有旁观者开着“传送器”GUI 时，如果场上有玩家用 `/leave` 或被传送离开，控制台会刷 `NullPointerException`（`TeleporterGUI.createHead` 里 `getTeam()` 返回 null）。原因是 `PlayerLeaveArenaEvent` 触发那一刻，离开的玩家已经被移出队伍、但还在玩家列表里，GUI 刷新时拿不到他的队伍。现在会跳过没有队伍的玩家，他对应的头会变成空槽，不再报错。
@@ -43,7 +50,7 @@
 
 ## 安装
 
-1. 到 [Releases](https://github.com/cpy-cpyserver/BedWars1058_fix_pro/releases) 下载最新的 `bedwars1058-plugin-25.2-fix-1.9.jar`；
+1. 到 [Releases](https://github.com/cpy-cpyserver/BedWars1058_fix_pro/releases) 下载最新的 `bedwars1058-plugin-25.2-fix-1.10.jar`；
 2. 放进服务器 `plugins/` 目录，并把旧的 `bedwars1058-plugin-25.2.jar` 删除或改名（**同一个插件不要同时放两个 jar**，否则会提示重复加载）；
 3. 重启服务器即可。原来 `plugins/BedWars1058/` 里的配置、地图、语言文件都不用动。
 
@@ -55,7 +62,7 @@
 mvn clean package -DskipTests
 ```
 
-产物在 `bedwars-plugin/target/bedwars1058-plugin-25.2-fix-1.9.jar`，版本号由根目录 `pom.xml` 里的 `fix.version` 控制。
+产物在 `bedwars-plugin/target/bedwars1058-plugin-25.2-fix-1.10.jar`，版本号由根目录 `pom.xml` 里的 `fix.version` 控制。
 
 > 依赖说明：官方 25.2 使用的 `sidebar-base:24.2` 等库已经下架，本仓库把它们放在了 `libs/repo` 本地仓库里（生成方式见 [libs/README.md](libs/README.md)），所以离线也能正常构建。
 
