@@ -12,9 +12,13 @@
 
 - 只做 **bug 修复**，不改玩法、不改配置格式，尽量与官方 25.2 保持一致（与官方 jar 逐类对比，只有修复涉及的那几个类不同）。
 - 修好的 jar 发布在 [Releases](https://github.com/cpy-cpyserver/BedWars1058_fix_pro/releases) 页面，文件名格式为 `bedwars1058-plugin-25.2-fix-<修复版本号>.jar`。
-- 当前版本：**1.12**，对应文件 `bedwars1058-plugin-25.2-fix-1.12.jar`。
+- 当前版本：**1.13**，对应文件 `bedwars1058-plugin-25.2-fix-1.13.jar`。
 
 ## 修复列表（相对官方 25.2）
+
+### fix 1.13
+
+- **1.20.3/1.20.4 玩家头顶血量缺失**。修正 Sidebar 的血量数据包参数顺序，先传玩家名，再传计分板目标名。头顶和 TAB 共用这条更新路径。修补版依赖为 `24.2-health1`，可用 `python libs/tools/patch_health.py <原版依赖路径>` 从完整的 `sidebar-v1_20_R3-24.2.jar` 重新生成。
 
 ### fix 1.12
 - **顶号（同一账号重复登录）后计分板和 Tab 出错**：旧会话还没完全退出时同一账号重新登录，新会话进服会刷 `IllegalStateException: Trying to get stats data of an unloaded player!`（`StatsManager#get`），侧边栏因此没创建成功，Tab 也不刷新。

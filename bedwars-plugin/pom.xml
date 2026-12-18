@@ -306,7 +306,7 @@
         <dependency>
             <groupId>com.andrei1058.spigot.sidebar</groupId>
             <artifactId>sidebar-v1_20_R3</artifactId>
-            <version>24.2</version>
+            <version>24.2-health1</version>
             <scope>compile</scope>
         </dependency>
         <dependency>
